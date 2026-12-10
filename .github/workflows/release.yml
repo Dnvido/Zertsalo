@@ -30,9 +30,9 @@ env:
 jobs:
   # ======================== WINDOWS (exe) ========================
   windows:
+    # windows-latest теперь = Visual Studio 2026 (MSVC 14.52),
+    # llama.cpp там пока не собирается — держим VS 2022
     runs-on: windows-2022
-    env:
-      CXXFLAGS: /FIchrono
     steps:
       - uses: actions/checkout@v6
 
@@ -45,6 +45,22 @@ jobs:
           choco install llvm -y --no-progress
           echo "LIBCLANG_PATH=C:\Program Files\LLVM\bin" >> $env:GITHUB_ENV
 
+      # В этой версии llama.cpp common/log.cpp использует std::chrono::system_clock,
+      # но <chrono> приезжает транзитивно, и STL из MSVC 14.44 его не находит.
+      # Голый /FIchrono нельзя: генератор Visual Studio льёт CXX-флаги и в .c файлы.
+      # Поэтому форсим прослойку, которая в C пуста, а в C++ включает <chrono> первым.
+      - name: Prepare chrono shim (MSVC workaround)
+        shell: pwsh
+        run: |
+          @'
+          #pragma once
+          #ifdef __cplusplus
+          #include <chrono>
+          #endif
+          '@ | Out-File -Encoding ascii "$PWD\force-chrono.h"
+          $FWD = $PWD -replace '\\','/'
+          echo "CXXFLAGS=/FI$FWD/force-chrono.h" >> $env:GITHUB_ENV
+
       - uses: swatinem/rust-cache@v2
 
       - name: Build
@@ -56,15 +72,22 @@ jobs:
           $BIN = cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].targets[] | select(.kind -contains "bin") | .name' | Select-Object -First 1
           New-Item -ItemType Directory -Force dist | Out-Null
           Copy-Item "target/release/$BIN.exe" "dist/$env:APP_NAME.exe"
+          # frontend/ нужен рядом с exe — программа читает frontend/index.html при запуске
+          if (Test-Path frontend) { Copy-Item -Recurse frontend dist/frontend }
+          New-Item -ItemType Directory -Force dist/models | Out-Null
+          "Положите сюда GGUF-модель (например, с huggingface.co)" | Out-File -Encoding utf8 "dist/models/ПОЛОЖИТЕ_МОДЕЛЬ_СЮДА.txt"
           @'
           Zertsalo — локальный сервер для ролевых чатов с ИИ
           =====================================================
-          1. Положите рядом GGUF-модель и запустите Zertsalo.exe
+          1. Положите GGUF-модель в папку models\ и запустите Zertsalo.exe
           2. В консоли появится ссылка с токеном — откройте её в браузере
              (токен хранится в auth.token рядом с exe)
           3. Чтобы открыть доступ с телефона по Wi-Fi, запустите:
                set ZERTSALO_HOST=0.0.0.0 && Zertsalo.exe
              и отсканируйте QR-код кнопкой «Телефон» в интерфейсе
+
+          ВАЖНО: папки frontend\ и models\ должны лежать рядом с
+          Zertsalo.exe — не перемещайте exe отдельно от них.
 
           Примечание: при первом запуске Windows SmartScreen может
           предупредить — «Подробнее» → «Выполнить в любом случае».
@@ -109,13 +132,21 @@ jobs:
           cp "target/release/$BIN" "$APP/Contents/MacOS/zertsalo-server"
 
           # Лаунчер: двойной клик открывает Terminal с сервером,
-          # чтобы пользователь видел ссылку с токеном
+          # чтобы пользователь видел ссылку с токеном.
+          # .command-скрипт сначала переходит в папку, где лежит .app, —
+          # там же должны быть frontend/ и models/
+          cat > "$APP/Contents/MacOS/run-in-terminal.command" <<'RUNNER'
+          #!/bin/bash
+          DIR="$(cd "$(dirname "$0")" && pwd)"
+          cd "$DIR/../../.." || exit 1
+          exec "$DIR/zertsalo-server"
+          RUNNER
           cat > "$APP/Contents/MacOS/$APP_NAME" <<'LAUNCHER'
           #!/bin/bash
           DIR="$(cd "$(dirname "$0")" && pwd)"
-          open -a Terminal "$DIR/zertsalo-server"
+          open -a Terminal "$DIR/run-in-terminal.command"
           LAUNCHER
-          chmod +x "$APP/Contents/MacOS/$APP_NAME"
+          chmod +x "$APP/Contents/MacOS/$APP_NAME" "$APP/Contents/MacOS/run-in-terminal.command"
 
           cat > "$APP/Contents/Info.plist" <<PLIST
           <?xml version="1.0" encoding="UTF-8"?>
@@ -155,17 +186,24 @@ jobs:
       - name: Make DMG
         run: |
           set -euo pipefail
-          mkdir -p dmg
+          mkdir -p dmg/models
           mv "$APP_NAME.app" dmg/
+          cp -R frontend dmg/frontend
+          echo "Положите сюда GGUF-модель (например, с huggingface.co)" > "dmg/models/ПОЛОЖИТЕ_МОДЕЛЬ_СЮДА.txt"
           cat > dmg/README.txt <<'README'
           Zertsalo — локальный сервер для ролевых чатов с ИИ
           =====================================================
-          1. Перетащите Zertsalo.app в Applications (или запускайте отсюда)
-          2. Положите GGUF-модель рядом и запустите Zertsalo двойным кликом —
-             откроется Terminal со ссылкой с токеном, откройте её в браузере
-          3. Чтобы открыть доступ с телефона по Wi-Fi:
+          1. Создайте папку, например ~/Zertsalo, и перетащите в неё
+             Zertsalo.app, папки frontend и models из этого окна.
+             ВАЖНО: держите их ВМЕСТЕ — программа ищет frontend/index.html
+             и модели рядом с собой (в /Applications перетаскивать не стоит).
+          2. Положите GGUF-модель в папку models и запустите Zertsalo
+             двойным кликом — откроется Terminal со ссылкой с токеном,
+             откройте её в браузере.
+          3. Чтобы открыть доступ с телефона по Wi-Fi, запустите в Terminal:
+               cd ~/Zertsalo
                ZERTSALO_HOST=0.0.0.0 ./Zertsalo.app/Contents/MacOS/zertsalo-server
-             и отсканируйте QR-код кнопкой «Телефон» в интерфейсе
+             и отсканируйте QR-код кнопкой «Телефон» в интерфейсе.
 
           Примечание: приложение не подписано. При первом запуске —
           правый клик по Zertsalo.app → «Открыть» → «Открыть».
