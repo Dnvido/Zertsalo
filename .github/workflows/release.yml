@@ -69,7 +69,7 @@ jobs:
       - name: Package zip
         shell: pwsh
         run: |
-          $BIN = cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].targets[] | select(.kind -contains "bin") | .name' | Select-Object -First 1
+          $BIN = cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].targets[] | select(.kind | index("bin")) | .name' | Select-Object -First 1
           New-Item -ItemType Directory -Force dist | Out-Null
           Copy-Item "target/release/$BIN.exe" "dist/$env:APP_NAME.exe"
           # frontend/ нужен рядом с exe — программа читает frontend/index.html при запуске
