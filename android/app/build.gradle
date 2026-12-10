@@ -1,0 +1,19 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.zertsalo.app'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.zertsalo.app"
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName "0.1.0"
+    }
+}
+
+dependencies {
+    // QR-сканер для ссылки с токеном
+    implementation 'com.journeyapps:zxing-android-embedded:4.3.0'
+}

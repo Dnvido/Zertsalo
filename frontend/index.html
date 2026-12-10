@@ -1,0 +1,1503 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Zertsalo</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='f' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23ff6b9d'/%3E%3Cstop offset='.25' stop-color='%23ffb86b'/%3E%3Cstop offset='.5' stop-color='%236bffb8'/%3E%3Cstop offset='.75' stop-color='%236bc5ff'/%3E%3Cstop offset='1' stop-color='%23b06bff'/%3E%3C/linearGradient%3E%3CradialGradient id='g' cx='.35' cy='.28' r='.9'%3E%3Cstop offset='0' stop-color='%23e8f2ff'/%3E%3Cstop offset='.5' stop-color='%238fb8ff'/%3E%3Cstop offset='1' stop-color='%232a52c8'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cellipse cx='32' cy='32' rx='22' ry='28' fill='url(%23g)' stroke='url(%23f)' stroke-width='4'/%3E%3Cpath d='M32 16C25 16 20.5 22 20.5 32 20.5 42 25 48 32 48 39 48 43.5 42 43.5 32 43.5 22 39 16 32 16Z' fill='%230b1a45'/%3E%3Cellipse cx='26.8' cy='32' rx='2.8' ry='4.6' fill='%23aef'/%3E%3Cellipse cx='37.2' cy='32' rx='2.8' ry='4.6' fill='%23aef'/%3E%3C/svg%3E">
+    <style>
+        :root {
+            --accent: rgb(96, 165, 250);
+            --accent-2: rgb(170, 205, 255);
+            --accent-deep: rgb(43, 108, 238);
+            --bg: #12309e;
+            --text: #eef3ff;
+            --muted: #a8b8dd;
+            --glass-hi: rgba(255, 255, 255, 0.14);
+            --glass-lo: rgba(255, 255, 255, 0.05);
+            --border: rgba(255, 255, 255, 0.14);
+            --ok: #63d68f;
+            --bad: #ff8a9a;
+            --r: 20px;
+            --safe-bottom: env(safe-area-inset-bottom, 16px);
+        }
+        *{margin:0;padding:0;box-sizing:border-box}
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            height: 100vh;
+            height: 100dvh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        /* ===== Синие «авроры» под стеклом ===== */
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background:
+                    radial-gradient(620px 520px at 12% 18%, rgba(80, 200, 255, 0.30), transparent 65%),
+                    radial-gradient(720px 620px at 88% 78%, rgba(140, 90, 255, 0.24), transparent 65%),
+                    radial-gradient(520px 520px at 62% 6%, rgba(255, 120, 200, 0.14), transparent 60%),
+                    linear-gradient(180deg, #1c46c8, #10267e);
+            pointer-events: none;
+            z-index: 0;
+        }
+        body::after {
+            content: '';
+            position: fixed;
+            inset: -20%;
+            background:
+                    radial-gradient(38% 32% at 30% 30%, rgba(96, 165, 250, 0.18), transparent 70%),
+                    radial-gradient(30% 26% at 72% 64%, rgba(190, 120, 255, 0.12), transparent 70%);
+            animation: drift 26s ease-in-out infinite alternate;
+            pointer-events: none;
+            z-index: 0;
+        }
+        @keyframes drift {
+            from { transform: translate3d(-2%, -1%, 0) scale(1); }
+            to   { transform: translate3d(2%, 2%, 0) scale(1.06); }
+        }
+        @media (prefers-reduced-motion: reduce) { body::after { animation: none; } }
+
+        .app {
+            position: relative;
+            z-index: 1;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .desktop-layout {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            padding: 14px;
+            gap: 12px;
+            max-width: 1100px;
+            margin: 0 auto;
+            width: 100%;
+        }
+
+        /* ===== Liquid Glass панель ===== */
+        .glass {
+            position: relative;
+            background: linear-gradient(150deg, var(--glass-hi), var(--glass-lo) 45%, rgba(255, 255, 255, 0.07));
+            backdrop-filter: blur(26px) saturate(160%);
+            -webkit-backdrop-filter: blur(26px) saturate(160%);
+            border: 1px solid var(--border);
+            border-radius: var(--r);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 14px 44px rgba(2, 6, 18, 0.55);
+        }
+
+        /* ===== Радужный отлив: свет играет на стекле ===== */
+        .glass::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: inherit;
+            pointer-events: none;
+            background: linear-gradient(115deg,
+            transparent 22%,
+            rgba(255, 110, 180, 0.07) 36%,
+            rgba(255, 225, 120, 0.06) 46%,
+            rgba(120, 255, 195, 0.07) 56%,
+            rgba(120, 170, 255, 0.08) 66%,
+            transparent 80%);
+            background-size: 250% 250%;
+            mix-blend-mode: screen;
+            animation: sheen 14s ease-in-out infinite alternate;
+        }
+        @keyframes sheen {
+            from { background-position: 0% 0%; }
+            to   { background-position: 100% 100%; }
+        }
+        @media (prefers-reduced-motion: reduce) { .glass::after { animation: none; } }
+
+        /* ===== HEADER ===== */
+        .header {
+            padding: 10px 18px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-shrink: 0;
+        }
+        .logo {
+            font-size: 22px;
+            font-weight: 800;
+            letter-spacing: 0.4px;
+            color: var(--text);
+            display: inline-flex;
+            align-items: center;
+            gap: 9px;
+        }
+        .zicon { width: 28px; height: 28px; flex-shrink: 0; filter: drop-shadow(0 2px 10px rgba(120, 180, 255, 0.45)); }
+        .zicon-hero { width: 96px; height: 96px; margin: 0 auto 16px; filter: drop-shadow(0 8px 44px rgba(120, 180, 255, 0.55)); }
+        .logo b { color: var(--accent-2); font-weight: 800; }
+
+        .btns { display: flex; gap: 8px; align-items: center; }
+
+        /* ===== Стеклянные капсулы ===== */
+        .btn {
+            position: relative;
+            overflow: hidden;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 16px;
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            border-radius: 999px;
+            background: linear-gradient(160deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.06));
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 2px 12px rgba(2, 6, 18, 0.35);
+            color: var(--text);
+            cursor: pointer;
+            font-size: 12.5px;
+            font-weight: 600;
+            letter-spacing: 0.2px;
+            transition: transform 0.15s ease, background 0.25s ease, box-shadow 0.25s ease;
+            font-family: inherit;
+            white-space: nowrap;
+        }
+        .btn svg { width: 14px; height: 14px; flex-shrink: 0; }
+        .btn:hover {
+            background: linear-gradient(160deg, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0.10));
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34), 0 4px 18px rgba(96, 165, 250, 0.25);
+        }
+        .btn:active { transform: scale(0.96); }
+        .btn:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+        .btn.accent {
+            background: linear-gradient(160deg, rgba(150, 200, 255, 0.95), rgba(43, 108, 238, 0.95));
+            border-color: rgba(255, 255, 255, 0.35);
+            color: #fff;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 4px 20px rgba(96, 165, 250, 0.45);
+        }
+        .btn.accent:hover {
+            background: linear-gradient(160deg, rgba(170, 212, 255, 0.98), rgba(64, 128, 246, 0.98));
+        }
+
+        /* ===== Ripple — перетекание в точку нажатия ===== */
+        .ripple {
+            position: absolute;
+            border-radius: 50%;
+            pointer-events: none;
+            background: radial-gradient(circle, rgba(255, 255, 255, 0.95) 0%, rgba(214, 236, 255, 0.5) 35%, rgba(255, 255, 255, 0) 68%);
+            transform: scale(0);
+            opacity: 0.95;
+            animation: ripple 0.6s ease-out forwards;
+        }
+        @keyframes ripple { to { transform: scale(1); opacity: 0; } }
+
+        .badge {
+            font-size: 10.5px;
+            padding: 5px 13px;
+            border-radius: 999px;
+            background: rgba(255, 100, 118, 0.18);
+            border: 1px solid rgba(255, 130, 145, 0.45);
+            color: #ff9aa8;
+            font-weight: 600;
+        }
+        .badge.on {
+            background: rgba(99, 214, 143, 0.10);
+            border-color: rgba(99, 214, 143, 0.3);
+            color: var(--ok);
+        }
+
+        /* ===== MAIN ===== */
+        .desktop-main {
+            display: flex;
+            gap: 12px;
+            flex: 1;
+            min-height: 0;
+        }
+
+        /* ===== SIDEBAR ===== */
+        .sidebar {
+            width: 260px;
+            flex-shrink: 0;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            overflow-y: auto;
+        }
+        .sidebar::-webkit-scrollbar { width: 3px; }
+        .sidebar::-webkit-scrollbar-thumb { background: rgba(96, 165, 250, 0.6); border-radius: 10px; }
+
+        .side-title {
+            font-size: 10.5px;
+            text-transform: uppercase;
+            letter-spacing: 2.5px;
+            color: var(--accent-2);
+            margin-bottom: 8px;
+            font-weight: 700;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            padding-bottom: 8px;
+        }
+
+        /* ===== ЧАТ ===== */
+        .chat-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+            position: relative;
+            overflow: hidden;
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+        }
+        .chat-area::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: rgba(8, 22, 66, 0.50);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            pointer-events: none;
+            z-index: 1;
+        }
+        .chat-area > * { position: relative; z-index: 2; }
+
+        .chat-msgs {
+            flex: 1;
+            overflow-y: auto;
+            padding: 18px 22px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .chat-msgs::-webkit-scrollbar { width: 4px; }
+        .chat-msgs::-webkit-scrollbar-thumb { background: rgba(96, 165, 250, 0.6); border-radius: 10px; }
+
+        /* ===== СООБЩЕНИЯ ===== */
+        .msg-wrap { display: flex; flex-direction: column; }
+        .msg-wrap.user { align-items: flex-end; }
+        .msg-wrap.char { align-items: flex-start; }
+
+        .msg {
+            max-width: 85%;
+            padding: 10px 16px;
+            border-radius: 18px;
+            animation: in 0.2s;
+            line-height: 1.55;
+            font-size: 14.5px;
+            word-wrap: break-word;
+            border: 1px solid rgba(255, 255, 255, 0.10);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            box-shadow: 0 4px 18px rgba(2, 6, 18, 0.35);
+        }
+        @keyframes in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+        .msg.user {
+            background: linear-gradient(160deg, rgba(96, 165, 250, 0.55), rgba(43, 108, 238, 0.50));
+            border-color: rgba(170, 205, 255, 0.35);
+            border-bottom-right-radius: 6px;
+        }
+        .msg.char {
+            background: linear-gradient(160deg, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0.05));
+            border-color: rgba(255, 255, 255, 0.12);
+            border-bottom-left-radius: 6px;
+        }
+
+        .msg .sender {
+            font-size: 10.5px;
+            font-weight: 700;
+            margin-bottom: 3px;
+            color: var(--accent-2);
+            letter-spacing: 0.6px;
+            text-transform: uppercase;
+        }
+        .msg .action { font-weight: 600; font-style: italic; color: var(--accent-2); }
+        .msg .timestamp {
+            font-size: 9.5px;
+            color: var(--muted);
+            margin-top: 4px;
+            opacity: 0.75;
+        }
+
+        .msg-btns {
+            display: flex;
+            gap: 4px;
+            margin-top: 4px;
+            padding: 0 4px;
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+        .msg-wrap:hover .msg-btns,
+        .msg-wrap:active .msg-btns { opacity: 1; }
+
+        .msg-btn {
+            position: relative;
+            overflow: hidden;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 999px;
+            color: var(--muted);
+            cursor: pointer;
+            font-size: 10px;
+            padding: 3px 10px;
+            transition: all 0.2s;
+            font-family: inherit;
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+        }
+        .msg-btn:hover { background: rgba(255, 255, 255, 0.16); color: var(--text); }
+
+        .input-area {
+            padding: 12px 16px;
+            display: flex;
+            gap: 8px;
+            flex-shrink: 0;
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .input {
+            flex: 1;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 22px;
+            padding: 10px 18px;
+            color: var(--text);
+            font-size: 14.5px;
+            font-family: inherit;
+            resize: none;
+            outline: none;
+            transition: border-color 0.2s, box-shadow 0.2s;
+            min-height: 40px;
+            max-height: 100px;
+        }
+        .input:focus {
+            border-color: rgba(170, 205, 255, 0.6);
+            box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.25);
+        }
+        .input::placeholder { color: var(--muted); }
+
+        .send {
+            position: relative;
+            overflow: hidden;
+            padding: 8px 18px;
+            border: 1px solid rgba(255, 255, 255, 0.30);
+            border-radius: 999px;
+            background: linear-gradient(160deg, rgba(150, 200, 255, 0.98), rgba(43, 108, 238, 0.98));
+            color: #fff;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 4px 20px rgba(96, 165, 250, 0.45);
+            transition: transform 0.15s ease, box-shadow 0.25s ease;
+            font-family: inherit;
+        }
+        .send svg { width: 16px; height: 16px; }
+        .send:hover { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 6px 26px rgba(96, 165, 250, 0.6); }
+        .send:active { transform: scale(0.94); }
+        .send:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+        .send:disabled { opacity: 0.35; cursor: not-allowed; transform: none; }
+
+        .sys-msg {
+            text-align: center;
+            color: var(--muted);
+            font-size: 12.5px;
+            padding: 4px 0;
+            opacity: 0.85;
+        }
+
+        /* ===== МОБИЛЬНЫЙ ===== */
+        .mobile-layout { display: none; flex-direction: column; height: 100%; width: 100%; }
+        .mobile-screen {
+            display: none;
+            flex-direction: column;
+            height: 100%;
+            width: 100%;
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+        }
+        .mobile-screen.active { display: flex; }
+
+        .mobile-header {
+            padding: 12px 16px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-shrink: 0;
+            background: linear-gradient(160deg, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0.04));
+            backdrop-filter: blur(26px) saturate(160%);
+            -webkit-backdrop-filter: blur(26px) saturate(160%);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+        }
+        .mobile-header .back-btn {
+            position: relative;
+            overflow: hidden;
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            background: rgba(255, 255, 255, 0.08);
+            color: var(--text);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .mobile-header .back-btn svg { width: 16px; height: 16px; }
+        .mobile-header .back-btn:hover { background: rgba(255, 255, 255, 0.16); }
+        .mobile-header .char-av {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background-size: cover;
+            background-position: center;
+            border: 2px solid rgba(170, 205, 255, 0.6);
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--muted);
+        }
+        .mobile-header .char-info { flex: 1; min-width: 0; }
+        .mobile-header .char-name-mob { font-weight: 700; font-size: 16px; }
+        .mobile-header .char-desc-mob { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+        .mobile-chat {
+            flex: 1;
+            overflow-y: auto;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            background: rgba(8, 22, 66, 0.42);
+        }
+        .mobile-input-area {
+            padding: 10px 12px;
+            display: flex;
+            gap: 8px;
+            flex-shrink: 0;
+            background: linear-gradient(160deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.03));
+            backdrop-filter: blur(26px);
+            -webkit-backdrop-filter: blur(26px);
+            border-top: 1px solid rgba(255, 255, 255, 0.10);
+            padding-bottom: var(--safe-bottom);
+        }
+
+        /* ===== Плавающий бар-капсула со стеклянной каплей ===== */
+        .bottom-nav {
+            display: none;
+            position: relative;
+            align-items: center;
+            margin: 0 14px calc(10px + var(--safe-bottom));
+            padding: 6px;
+            background: linear-gradient(160deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.06));
+            backdrop-filter: blur(30px) saturate(160%);
+            -webkit-backdrop-filter: blur(30px) saturate(160%);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            border-radius: 999px;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 12px 40px rgba(2, 6, 18, 0.5);
+        }
+        .bottom-nav .nav-item {
+            position: relative;
+            z-index: 1;
+            overflow: hidden;
+            display: flex;
+            flex: 1;
+            flex-direction: column;
+            align-items: center;
+            gap: 3px;
+            color: var(--muted);
+            font-size: 10px;
+            cursor: pointer;
+            transition: color 0.2s;
+            font-family: inherit;
+            padding: 6px 0;
+            border-radius: 999px;
+        }
+        .bottom-nav .nav-item.active { color: var(--accent-2); }
+        .bottom-nav .nav-icon { display: flex; }
+        .bottom-nav .nav-icon svg { width: 20px; height: 20px; }
+
+        /* ===== Стеклянная капля-индикатор ===== */
+        .nav-drop {
+            position: absolute;
+            z-index: 0;
+            top: 6px;
+            left: 6px;
+            width: 0;
+            height: calc(100% - 12px);
+            border-radius: 999px;
+            background: linear-gradient(160deg, rgba(255, 255, 255, 0.32), rgba(170, 205, 255, 0.20));
+            border: 1px solid rgba(255, 255, 255, 0.35);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), inset 0 -3px 8px rgba(255, 255, 255, 0.08), 0 4px 18px rgba(96, 165, 250, 0.35);
+            backdrop-filter: blur(8px) saturate(180%);
+            -webkit-backdrop-filter: blur(8px) saturate(180%);
+            transition: left 0.38s cubic-bezier(0.3, 1.45, 0.55, 1), width 0.38s cubic-bezier(0.3, 1.45, 0.55, 1), transform 0.15s ease;
+            pointer-events: none;
+        }
+        .nav-drop.press { transform: scale(0.9); }
+
+        /* ===== КАРТОЧКИ ПЕРСОНАЖЕЙ ===== */
+        .char-card {
+            position: relative;
+            overflow: hidden;
+            padding: 10px 12px;
+            background: linear-gradient(150deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.03));
+            border-radius: 16px;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .char-card:hover {
+            border-color: rgba(170, 205, 255, 0.35);
+            background: rgba(255, 255, 255, 0.10);
+        }
+        .char-card.active {
+            border-color: rgba(170, 205, 255, 0.55);
+            background: linear-gradient(150deg, rgba(96, 165, 250, 0.22), rgba(96, 165, 250, 0.10));
+            box-shadow: 0 0 24px rgba(96, 165, 250, 0.15);
+        }
+        .char-card .left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+            flex: 1;
+        }
+        .char-card .left .char-av {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            background-size: cover;
+            background-position: center;
+            flex-shrink: 0;
+            border: 2px solid rgba(170, 205, 255, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--muted);
+        }
+        .char-card .left .char-name { font-weight: 700; font-size: 14px; }
+        .char-card .left .char-desc {
+            font-size: 11.5px;
+            color: var(--muted);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .char-card .actions {
+            display: flex;
+            gap: 4px;
+            flex-shrink: 0;
+            margin-left: 8px;
+        }
+        .char-card .actions .btn {
+            padding: 4px 10px;
+            font-size: 10px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            color: var(--muted);
+        }
+        .char-card .actions .btn:hover { background: rgba(255, 255, 255, 0.14); color: var(--text); }
+        .char-card .actions .btn.edit { color: var(--accent-2); }
+        .char-card .actions .btn.delete { color: var(--bad); }
+        .char-card .actions .btn.delete:hover { border-color: rgba(224, 108, 122, 0.4); background: rgba(224, 108, 122, 0.12); }
+
+        /* ===== МОДАЛКА ===== */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(8, 22, 66, 0.55);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            z-index: 100;
+            display: flex;
+            justify-content: center;
+            align-items: flex-end;
+        }
+        .modal {
+            background: linear-gradient(160deg, rgba(24, 44, 100, 0.72), rgba(14, 26, 64, 0.78));
+            backdrop-filter: blur(30px) saturate(160%);
+            -webkit-backdrop-filter: blur(30px) saturate(160%);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 -12px 60px rgba(2, 6, 18, 0.6);
+            border-radius: 26px 26px 0 0;
+            padding: 24px;
+            width: 100%;
+            max-width: 520px;
+            max-height: 85vh;
+            overflow-y: auto;
+            animation: slideUp 0.3s;
+        }
+        @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+        .modal h2 { margin-bottom: 16px; font-size: 19px; font-weight: 800; letter-spacing: 0.2px; }
+        .modal input, .modal textarea {
+            width: 100%;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 14px;
+            padding: 10px 14px;
+            color: var(--text);
+            margin-bottom: 12px;
+            font-family: inherit;
+            font-size: 14px;
+            outline: none;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        .modal input:focus, .modal textarea:focus {
+            border-color: rgba(170, 205, 255, 0.6);
+            box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.22);
+        }
+        .modal textarea { resize: vertical; min-height: 60px; }
+
+        .modal-acts { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; }
+
+        .av-up {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+        .av-prev {
+            width: 64px;
+            height: 64px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.05);
+            border: 2px dashed rgba(170, 205, 255, 0.3);
+            background-size: cover;
+            background-position: center;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        .av-prev.set { border-style: solid; border-color: rgba(170, 205, 255, 0.7); }
+
+        .hidden { display: none !important; }
+
+        /* ===== АДАПТИВ ===== */
+        @media (max-width: 700px) {
+            .desktop-layout { display: none; }
+            .mobile-layout { display: flex; }
+            .bottom-nav { display: flex; }
+            .modal-overlay { align-items: flex-end; }
+            .msg { max-width: 90%; font-size: 15px; }
+            .msg-btn { padding: 4px 10px; font-size: 12px; }
+            .char-card { padding: 8px 10px; }
+            .char-card .left .char-av { width: 32px; height: 32px; }
+            .char-card .left .char-name { font-size: 13px; }
+        }
+        @media (min-width: 701px) {
+            .mobile-layout { display: none !important; }
+        }
+
+        /* ===== QR-модалка ===== */
+        .modal-overlay.center { align-items: center; }
+        .modal-overlay.center .modal { border-radius: 26px; animation: in 0.2s; }
+        .qr-box {
+            background: #fff;
+            border-radius: 16px;
+            padding: 14px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 160px;
+            margin-bottom: 12px;
+        }
+        .qr-box svg { width: 220px; height: 220px; }
+        .qr-link {
+            font-size: 11px;
+            color: var(--muted);
+            word-break: break-all;
+            text-align: center;
+            margin-bottom: 4px;
+            user-select: text;
+            -webkit-user-select: text;
+        }
+    </style>
+    <base target="_blank">
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+        <linearGradient id="zframe" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#ff6b9d"/><stop offset=".2" stop-color="#ffb86b"/>
+            <stop offset=".4" stop-color="#fff06b"/><stop offset=".6" stop-color="#6bffb8"/>
+            <stop offset=".8" stop-color="#6bc5ff"/><stop offset="1" stop-color="#b06bff"/>
+        </linearGradient>
+        <radialGradient id="zglass" cx="0.35" cy="0.28" r="0.9">
+            <stop offset="0" stop-color="#e8f2ff" stop-opacity=".95"/>
+            <stop offset=".45" stop-color="#8fb8ff" stop-opacity=".55"/>
+            <stop offset="1" stop-color="#2a52c8" stop-opacity=".35"/>
+        </radialGradient>
+        <linearGradient id="zeye" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#7fdcff"/>
+        </linearGradient>
+    </defs>
+</svg>
+
+<div class="app" id="app">
+
+    <!-- ===== ДЕСКТОП ===== -->
+    <div class="desktop-layout" id="desktopLayout">
+        <div class="glass header">
+            <span class="logo"><svg class="zicon" viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="32" cy="32" rx="22" ry="28" fill="url(#zglass)" stroke="url(#zframe)" stroke-width="3"/><path d="M32 16C25 16 20.5 22 20.5 32 20.5 42 25 48 32 48 39 48 43.5 42 43.5 32 43.5 22 39 16 32 16Z" fill="#0b1a45"/><ellipse cx="26.8" cy="32" rx="2.8" ry="4.6" fill="url(#zeye)"/><ellipse cx="37.2" cy="32" rx="2.8" ry="4.6" fill="url(#zeye)"/></svg><span>Zerts<b>alo</b></span></span>
+            <div class="btns">
+                <button class="btn" onclick="loadModel()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 19h16"/></svg>Модель</button>
+                <button class="btn accent" onclick="showModal()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>Персонаж</button>
+                <button class="btn" onclick="resetChat()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>Сброс</button>
+                <button class="btn" onclick="showQr()" title="Подключить телефон"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM21 14v3M17 21h4M14 20v1"/></svg>Телефон</button>
+                <span id="badge" class="badge">● Нет модели</span>
+            </div>
+        </div>
+        <div class="desktop-main">
+            <div class="glass sidebar">
+                <div class="side-title">Герои</div>
+                <div id="charListDesktop" style="display:flex;flex-direction:column;gap:6px;"></div>
+            </div>
+            <div class="glass chat-area" id="chatAreaDesktop">
+                <div class="chat-msgs" id="chatMsgsDesktop">
+                    <div class="sys-msg" style="margin-top:35%;">
+                        <svg class="zicon-hero" viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="32" cy="32" rx="22" ry="28" fill="url(#zglass)" stroke="url(#zframe)" stroke-width="3"/><path d="M32 16C25 16 20.5 22 20.5 32 20.5 42 25 48 32 48 39 48 43.5 42 43.5 32 43.5 22 39 16 32 16Z" fill="#0b1a45"/><ellipse cx="26.8" cy="32" rx="2.8" ry="4.6" fill="url(#zeye)"/><ellipse cx="37.2" cy="32" rx="2.8" ry="4.6" fill="url(#zeye)"/></svg>
+                        <div style="font-size:18px;font-weight:800;">Zerts<b style="color:var(--accent-2);">alo</b></div>
+                        <div style="font-size:13px;color:var(--muted);">Выберите персонажа</div>
+                    </div>
+                </div>
+                <div class="input-area">
+                    <textarea class="input" id="inputDesktop" placeholder="*действие* или сообщение..." rows="1" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendMsg()}"></textarea>
+                    <button class="send" id="sendBtnDesktop" onclick="sendMsg()" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4Z"/></svg></button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== МОБИЛЬНЫЙ ===== -->
+    <div class="mobile-layout" id="mobileLayout">
+        <div class="mobile-screen active" id="chatsScreen">
+            <div class="glass" style="flex:1;display:flex;flex-direction:column;padding:12px;overflow-y:auto;border-radius:0;">
+                <div style="padding:8px 0 16px;">
+                    <span class="logo"><svg class="zicon" viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="32" cy="32" rx="22" ry="28" fill="url(#zglass)" stroke="url(#zframe)" stroke-width="3"/><path d="M32 16C25 16 20.5 22 20.5 32 20.5 42 25 48 32 48 39 48 43.5 42 43.5 32 43.5 22 39 16 32 16Z" fill="#0b1a45"/><ellipse cx="26.8" cy="32" rx="2.8" ry="4.6" fill="url(#zeye)"/><ellipse cx="37.2" cy="32" rx="2.8" ry="4.6" fill="url(#zeye)"/></svg><span>Zerts<b>alo</b></span></span>
+                </div>
+                <div class="side-title">Герои</div>
+                <div id="charListMobile" style="display:flex;flex-direction:column;gap:6px;"></div>
+            </div>
+            <div class="bottom-nav">
+                <div class="nav-drop" id="navDrop"></div>
+                <div class="nav-item active" onclick="switchScreen('chats')"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z"/></svg></span>Чаты</div>
+                <div class="nav-item" onclick="showModal()"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg></span>Новый</div>
+                <div class="nav-item" onclick="loadModel()"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 19h16"/></svg></span>Модель</div>
+            </div>
+        </div>
+
+        <div class="mobile-screen" id="chatScreen">
+            <div class="mobile-header">
+                <button class="back-btn" onclick="switchScreen('chats')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+                <div class="char-av" id="mobAv"></div>
+                <div class="char-info">
+                    <div class="char-name-mob" id="mobName">Персонаж</div>
+                    <div class="char-desc-mob" id="mobDesc"></div>
+                </div>
+                <button class="btn" onclick="resetChat()" style="padding:6px 10px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></button>
+            </div>
+            <div class="mobile-chat chat-msgs" id="chatMsgsMobile">
+                <div class="sys-msg" style="margin-top:40%;">Загрузка...</div>
+            </div>
+            <div class="mobile-input-area">
+                <textarea class="input" id="inputMobile" placeholder="Сообщение..." rows="1" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendMsg()}"></textarea>
+                <button class="send" id="sendBtnMobile" onclick="sendMsg()" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4Z"/></svg></button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ===== МОДАЛКА ===== -->
+<div class="modal-overlay hidden" id="modal">
+    <div class="modal">
+        <h2 id="modTitle">✨ Новый персонаж</h2>
+        <input type="hidden" id="editId">
+        <div class="av-up">
+            <div class="av-prev" id="avPrev" onclick="document.getElementById('avInp').click()"></div>
+            <div><span style="font-size:11px;color:var(--muted);">Аватар</span></div>
+            <input type="file" id="avInp" accept="image/*" style="display:none" onchange="upAv(event)">
+        </div>
+        <input type="text" id="cName" placeholder="Имя">
+        <input type="text" id="cShort" placeholder="Краткое описание (титул, раса)">
+        <textarea id="cFull" placeholder="Полное описание (характер, история)" rows="3"></textarea>
+        <textarea id="cGreet" placeholder="*действие* Приветствие" rows="2"></textarea>
+        <div class="modal-acts">
+            <button class="btn" onclick="closeModal()">Отмена</button>
+            <button class="btn danger hidden" id="delBtn" onclick="delChar()">🗑</button>
+            <button class="btn accent" id="saveBtn" onclick="saveChar()">💾 Сохранить</button>
+        </div>
+    </div>
+</div>
+
+<!-- ===== QR-МОДАЛКА ===== -->
+<div class="modal-overlay center hidden" id="qrModal">
+    <div class="modal" style="max-width:360px;">
+        <h2>Подключить телефон</h2>
+        <div class="qr-box" id="qrBox">…</div>
+        <div class="qr-link" id="qrLink"></div>
+        <div class="modal-acts">
+            <button class="btn" onclick="closeQr()">Закрыть</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ================================================================
+    // ===================== GOLDENAI — ПОЛНАЯ ЛОГИКА =================
+    // ================================================================
+    const A = '/api';
+    let C = null;          // текущий персонаж
+    let L = false;         // блокировка отправки
+    let AV = null;         // аватар (base64)
+    let ED = null;         // ID редактируемого персонажа
+    let isMobile = window.innerWidth <= 700;
+    let currentScreen = 'chats';
+    let currentHistory = [];
+
+    // ================================================================
+    // ===== БАЗОВЫЕ ФУНКЦИИ ==========================================
+    // ================================================================
+    function switchScreen(s) {
+        currentScreen = s;
+        document.getElementById('chatsScreen').classList.toggle('active', s === 'chats');
+        document.getElementById('chatScreen').classList.toggle('active', s === 'chat');
+        document.querySelectorAll('.nav-item').forEach((el, i) => {
+            el.classList.toggle('active', (s === 'chats' && i === 0) || (s === 'new' && i === 1));
+        });
+        if (s === 'chat') setTimeout(() => document.getElementById('inputMobile').focus(), 300);
+    }
+
+    // Токен доступа: подхватывается из ?token= при первом входе, дальше живёт в localStorage
+    let TOK = localStorage.getItem('zertsalo_token') || '';
+    (function() {
+        const t = new URLSearchParams(location.search).get('token');
+        if (t) {
+            TOK = t;
+            localStorage.setItem('zertsalo_token', t);
+            history.replaceState(null, '', location.pathname);
+        }
+    })();
+
+    async function api(u, m = 'GET', b = null) {
+        const o = { method: m, headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + TOK } };
+        if (b) o.body = JSON.stringify(b);
+        const r = await fetch(A + u, o);
+        if (!r.ok) {
+            const e = await r.json().catch(() => ({ detail: 'Ошибка' }));
+            throw new Error(e.detail || 'Ошибка');
+        }
+        return r.json();
+    }
+
+    async function init() {
+        await chkM();
+        await refC();
+    }
+
+    async function chkM() {
+        try {
+            const d = await api('/model/status');
+            upM(d.loaded);
+        } catch (e) {
+            upM(false);
+        }
+    }
+
+    function upM(l) {
+        const b = document.getElementById('badge');
+        if (b) {
+            b.textContent = l ? '● Модель OK' : '● Нет модели';
+            b.className = 'badge' + (l ? ' on' : '');
+        }
+        document.getElementById('sendBtnDesktop').disabled = !l || !C;
+        document.getElementById('sendBtnMobile').disabled = !l || !C;
+    }
+
+    async function loadModel() {
+        try {
+            addSys('🔄 Загружаю...');
+            await api('/model/load', 'POST', { n_ctx: 8192 });
+            upM(true);
+            addSys('✅ Готово!');
+        } catch (e) {
+            addSys('❌ ' + e.message);
+        }
+    }
+
+    function getCharListContainer() {
+        return document.getElementById(isMobile ? 'charListMobile' : 'charListDesktop');
+    }
+
+    function getChatMsgsContainer() {
+        return document.getElementById(isMobile ? 'chatMsgsMobile' : 'chatMsgsDesktop');
+    }
+
+    function getInput() {
+        return document.getElementById(isMobile ? 'inputMobile' : 'inputDesktop');
+    }
+
+    function addSys(t) {
+        const c = getChatMsgsContainer();
+        const d = document.createElement('div');
+        d.className = 'sys-msg';
+        d.textContent = t;
+        c.appendChild(d);
+        c.scrollTop = c.scrollHeight;
+        return d;
+    }
+
+    // ================================================================
+    // ===== ПЕРСОНАЖИ ================================================
+    // ================================================================
+    function renderCharCard(ch) {
+        const av = ch.avatar ? `url(${ch.avatar})` : 'none';
+        const isActive = C && C.id === ch.id;
+        return `
+        <div class="char-card ${isActive ? 'active' : ''}" data-id="${ch.id}">
+            <div class="left" onclick="selC('${ch.id}')">
+                <div class="char-av" style="background-image:${av};${!ch.avatar ? 'background:rgba(255,255,255,0.02);' : ''}">
+                    ${!ch.avatar ? '?' : ''}
+                </div>
+                <div class="char-info">
+                    <div class="char-name">${ch.name}</div>
+                    <div class="char-desc">${ch.short_description || ''}</div>
+                </div>
+            </div>
+            <div class="actions">
+                <button class="btn edit" onclick="event.stopPropagation();showModal('${ch.id}')">✏️</button>
+                <button class="btn delete" onclick="event.stopPropagation();if(confirm('Удалить?'))delC('${ch.id}')">🗑</button>
+            </div>
+        </div>
+    `;
+    }
+
+    async function refC() {
+        try {
+            const d = await api('/character/list');
+            const c = getCharListContainer();
+            if (!d.characters.length) {
+                c.innerHTML = '<span style="color:var(--muted);font-size:13px;padding:20px;text-align:center">Нет персонажей<br><span style="font-size:11px;">Создайте свой мир</span></span>';
+                return;
+            }
+            c.innerHTML = d.characters.map(ch => renderCharCard(ch)).join('');
+        } catch (e) {}
+    }
+
+    // ================================================================
+    // ===== ЗАГРУЗКА ПЕРСОНАЖА =======================================
+    // ================================================================
+    selC = async function(id) {
+        try {
+            const d = await api('/character/load?char_id=' + encodeURIComponent(id), 'POST');
+            C = d.character;
+
+            // Фон чата — аватарка с затемнением
+            const bg = C.avatar ? `url(${C.avatar})` : 'none';
+            const areaD = document.getElementById('chatAreaDesktop');
+            if (areaD) areaD.style.backgroundImage = bg;
+            const chatM = document.getElementById('chatScreen');
+            if (chatM) chatM.style.backgroundImage = bg;
+
+            document.getElementById('mobName').textContent = C.name;
+            document.getElementById('mobDesc').textContent = C.short_description || '';
+            const mAv = document.getElementById('mobAv');
+            mAv.style.backgroundImage = C.avatar ? `url(${C.avatar})` : 'none';
+            mAv.innerHTML = C.avatar ? '' : '?';
+
+            upM(true);
+            const h = await api('/chat/history');
+            renderH(h.history);
+
+            if (isMobile) switchScreen('chat');
+            refC();
+            setTimeout(() => getInput().focus(), 300);
+        } catch (e) {
+            addSys('❌ ' + e.message);
+        }
+    };
+
+    // ================================================================
+    // ===== ИСТОРИЯ ==================================================
+    // ================================================================
+    function renderH(h) {
+        currentHistory = h || [];
+        const container = getChatMsgsContainer();
+        container.innerHTML = '';
+        if (!h || !h.length) {
+            container.innerHTML = '<div class="sys-msg" style="margin-top:40%;">Начните диалог</div>';
+            return;
+        }
+        h.forEach((m, i) => {
+            const type = m.role === 'user' ? 'user' : 'char';
+            const sender = m.role === 'user' ? 'You' : (C?.name || '?');
+            addMsg(type, sender, m.content, i);
+        });
+        container.scrollTop = container.scrollHeight;
+    }
+
+    function addMsg(type, sender, text, index) {
+        const container = getChatMsgsContainer();
+        const placeholder = container.querySelector('.sys-msg');
+        if (placeholder && !container.querySelector('.msg-wrap')) {
+            placeholder.remove();
+        }
+
+        const wrap = document.createElement('div');
+        wrap.className = 'msg-wrap ' + type;
+
+        const msgDiv = document.createElement('div');
+        msgDiv.className = 'msg ' + type;
+        msgDiv.innerHTML = `<div class="sender">${sender}</div>`;
+
+        const parts = text.split('*');
+        parts.forEach((p, j) => {
+            if (j % 2 === 1) {
+                msgDiv.innerHTML += `<span class="action">*${p}*</span>`;
+            } else {
+                msgDiv.innerHTML += p;
+            }
+        });
+
+        // Игровое время (пока заглушка)
+        const time = document.createElement('div');
+        time.className = 'timestamp';
+        time.textContent = '⌛ ' + new Date().toLocaleDateString() + ' ' + new Date().toLocaleTimeString();
+        msgDiv.appendChild(time);
+
+        wrap.appendChild(msgDiv);
+
+        const btns = document.createElement('div');
+        btns.className = 'msg-btns';
+        if (type === 'user') {
+            btns.innerHTML = `<button class="msg-btn" onclick="delMsg(${currentHistory.length - 1})">🗑</button>`;
+        } else {
+            btns.innerHTML = `
+            <button class="msg-btn" onclick="delMsg(${currentHistory.length - 1})">🗑</button>
+            <button class="msg-btn" onclick="reMsg(${currentHistory.length - 1})">♻️</button>
+            <button class="msg-btn" onclick="copyMsg(this)">📋</button>
+        `;
+        }
+        wrap.appendChild(btns);
+        container.appendChild(wrap);
+        container.scrollTop = container.scrollHeight;
+    }
+
+    // ================================================================
+    // ===== ОТПРАВКА =================================================
+    // ================================================================
+    sendMsg = async function() {
+        if (L) return;
+        const inp = getInput();
+        const msg = inp.value.trim();
+        if (!msg) return;
+        inp.value = '';
+        inp.style.height = 'auto';
+
+        addMsg('user', 'You', msg);
+        L = true;
+        upM(true);
+        const t = addSys('🤔 ...');
+        try {
+            const resp = await api('/chat', 'POST', { message: msg });
+            t.remove();
+            if (resp.response) {
+                addMsg('char', C?.name || 'Персонаж', resp.response);
+            }
+            const h = await api('/chat/history');
+            renderH(h.history);
+        } catch (e) {
+            t.remove();
+            addSys('❌ ' + e.message);
+        }
+        L = false;
+        upM(true);
+        setTimeout(() => inp.focus(), 100);
+    };
+
+    // ================================================================
+    // ===== УДАЛЕНИЕ / ПЕРЕГЕНЕРАЦИЯ =================================
+    // ================================================================
+    async function delMsg(i) {
+        if (L) return;
+        if (!confirm('Удалить это сообщение и всё после?')) return;
+        try {
+            await api('/chat/message/' + i, 'DELETE');
+            const h = await api('/chat/history');
+            renderH(h.history);
+        } catch (e) {}
+    }
+
+    async function reMsg(i) {
+        if (L) return;
+        try {
+            await api('/chat/message/' + i, 'DELETE');
+            const h = await api('/chat/history');
+            const hist = h.history;
+            if (!hist.length) { resetChat(); return; }
+            const last = hist[hist.length - 1];
+            if (last && last.role === 'user') {
+                await api('/chat/message/' + (hist.length - 1), 'DELETE');
+                L = true;
+                upM(true);
+                const t = addSys('♻️ ...');
+                try {
+                    await api('/chat', 'POST', { message: last.content });
+                    t.remove();
+                    const nh = await api('/chat/history');
+                    renderH(nh.history);
+                } catch (e) { t.remove(); }
+                L = false;
+                upM(true);
+            } else {
+                renderH(hist);
+            }
+        } catch (e) {}
+    }
+
+    function copyMsg(btn) {
+        const msgEl = btn.closest('.msg-wrap').querySelector('.msg');
+        // Клонируем, чтобы не менять оригинал
+        const clone = msgEl.cloneNode(true);
+
+        // Удаляем имя отправителя
+        const sender = clone.querySelector('.sender');
+        if (sender) sender.remove();
+
+        // Удаляем время
+        const timestamp = clone.querySelector('.timestamp');
+        if (timestamp) timestamp.remove();
+
+        // Получаем чистый текст (со звёздочками, но без лишнего)
+        let text = clone.innerText.trim();
+
+        // Копируем через Clipboard API (современный способ)
+        if (navigator.clipboard) {
+            navigator.clipboard.writeText(text).then(() => {
+                btn.textContent = '✅';
+                setTimeout(() => { btn.textContent = '📋'; }, 1200);
+            }).catch(() => {
+                fallbackCopy(text, btn);
+            });
+        } else {
+            fallbackCopy(text, btn);
+        }
+    }
+
+    // Старый способ (резервный)
+    function fallbackCopy(text, btn) {
+        const el = document.createElement('textarea');
+        el.value = text;
+        el.style.position = 'fixed';
+        el.style.left = '-9999px';
+        el.style.top = '0';
+        el.style.width = '1px';
+        el.style.height = '1px';
+        el.style.opacity = '0';
+        document.body.appendChild(el);
+        el.focus();
+        el.select();
+        try {
+            const ok = document.execCommand('copy');
+            btn.textContent = ok ? '✅' : '❌';
+        } catch (e) {
+            btn.textContent = '❌';
+        }
+        document.body.removeChild(el);
+        setTimeout(() => { btn.textContent = '📋'; }, 1200);
+    }
+
+    async function resetChat() {
+        if (!C) return;
+        try {
+            await api('/character/reset', 'POST');
+            const h = await api('/chat/history');
+            renderH(h.history);
+            addSys('🔄 Сброшено');
+        } catch (e) {}
+    }
+
+    // ================================================================
+    // ===== АВАТАР ===================================================
+    // ================================================================
+    function compressImg(file, mW = 400, mH = 400, q = .85) {
+        return new Promise((resolve, reject) => {
+            const r = new FileReader();
+            r.onload = e => {
+                const img = new Image();
+                img.onload = () => {
+                    const c = document.createElement('canvas');
+                    let w = img.width, h = img.height;
+                    if (w > mW) { h = (mW / w) * h; w = mW; }
+                    if (h > mH) { w = (mH / h) * w; h = mH; }
+                    c.width = Math.round(w);
+                    c.height = Math.round(h);
+                    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+                    resolve(c.toDataURL('image/jpeg', q));
+                };
+                img.onerror = reject;
+                img.src = e.target.result;
+            };
+            r.onerror = reject;
+            r.readAsDataURL(file);
+        });
+    }
+
+    async function upAv(e) {
+        const f = e.target.files[0];
+        if (!f) return;
+        try {
+            AV = await compressImg(f);
+            const p = document.getElementById('avPrev');
+            p.style.backgroundImage = `url(${AV})`;
+            p.classList.add('set');
+        } catch (ex) {}
+    }
+
+    // ================================================================
+    // ===== МОДАЛКА ==================================================
+    // ================================================================
+    showModal = function(chId) {
+        ED = chId || null;
+        document.getElementById('modTitle').textContent = ED ? '✏️ Редактировать' : '✨ Новый персонаж';
+        document.getElementById('editId').value = ED || '';
+        document.getElementById('cName').value = '';
+        document.getElementById('cShort').value = '';
+        document.getElementById('cFull').value = '';
+        document.getElementById('cGreet').value = '';
+        AV = null;
+        const p = document.getElementById('avPrev');
+        p.style.backgroundImage = '';
+        p.classList.remove('set');
+        document.getElementById('delBtn').classList.toggle('hidden', !ED);
+        document.getElementById('saveBtn').textContent = ED ? '💾 Сохранить' : '💾 Создать';
+        document.getElementById('modal').classList.remove('hidden');
+
+        if (ED) {
+            api('/character/load?char_id=' + encodeURIComponent(ED), 'POST')
+                .then(d => {
+                    const c = d.character;
+                    document.getElementById('cName').value = c.name;
+                    document.getElementById('cShort').value = c.short_description || '';
+                    document.getElementById('cFull').value = c.full_description || '';
+                    document.getElementById('cGreet').value = c.greeting || '';
+                    if (c.avatar) {
+                        AV = c.avatar;
+                        document.getElementById('avPrev').style.backgroundImage = `url(${AV})`;
+                        document.getElementById('avPrev').classList.add('set');
+                    }
+                })
+                .catch(() => {});
+        }
+        document.getElementById('cName').focus();
+    };
+
+    function closeModal() {
+        document.getElementById('modal').classList.add('hidden');
+    }
+
+    // ================================================================
+    // ===== СОХРАНЕНИЕ ===============================================
+    // ================================================================
+    saveChar = async function() {
+        const name = document.getElementById('cName').value.trim();
+        const short = document.getElementById('cShort').value.trim();
+        const full = document.getElementById('cFull').value.trim();
+        const greeting = document.getElementById('cGreet').value.trim();
+        if (!name || !greeting) {
+            alert('Имя и приветствие обязательны!');
+            return;
+        }
+
+        const data = {
+            name: name,
+            short_description: short,
+            full_description: full,
+            greeting: greeting,
+            avatar: AV,
+            temperature: 0.9,
+            max_tokens: 100
+        };
+
+        try {
+            if (ED) {
+                await api('/character/update', 'POST', { id: ED, ...data });
+                if (C && C.id === ED) {
+                    const loaded = await api('/character/load?char_id=' + encodeURIComponent(ED), 'POST');
+                    C = loaded.character;
+                    updateCharUI(C);
+                }
+                closeModal();
+                await refC();
+            } else {
+                const res = await api('/character/create', 'POST', data);
+                await selC(res.character.id);
+                closeModal();
+                await refC();
+            }
+        } catch (e) {
+            alert('Ошибка: ' + e.message);
+        }
+    };
+
+    function updateCharUI(char) {
+        const bg = char.avatar ? `url(${char.avatar})` : 'none';
+        const areaD = document.getElementById('chatAreaDesktop');
+        if (areaD) areaD.style.backgroundImage = bg;
+        const chatM = document.getElementById('chatScreen');
+        if (chatM) chatM.style.backgroundImage = bg;
+
+        document.getElementById('mobName').textContent = char.name;
+        document.getElementById('mobDesc').textContent = char.short_description || '';
+        const mAv = document.getElementById('mobAv');
+        mAv.style.backgroundImage = char.avatar ? `url(${char.avatar})` : 'none';
+        mAv.innerHTML = char.avatar ? '' : '?';
+    }
+
+    // ================================================================
+    // ===== УДАЛЕНИЕ ПЕРСОНАЖА =======================================
+    // ================================================================
+    async function delC(id) {
+        if (!confirm('Удалить персонажа?')) return;
+        try {
+            await api('/character/delete?char_id=' + encodeURIComponent(id), 'POST');
+            if (C && C.id === id) {
+                C = null;
+                getChatMsgsContainer().innerHTML = '<div class="sys-msg" style="margin-top:40%;">👑</div>';
+            }
+            closeModal();
+            await refC();
+        } catch (e) {
+            alert('Ошибка: ' + e.message);
+        }
+    }
+
+    async function delChar() {
+        if (ED) await delC(ED);
+    }
+
+    // ================================================================
+    // ===== АВТОВЫСОТА ===============================================
+    // ================================================================
+    ['inputDesktop', 'inputMobile'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+            el.addEventListener('input', function() {
+                this.style.height = 'auto';
+                this.style.height = Math.min(this.scrollHeight, 100) + 'px';
+            });
+        }
+    });
+
+    document.getElementById('modal').addEventListener('click', function(e) {
+        if (e.target === this) closeModal();
+    });
+
+    window.addEventListener('resize', () => {
+        isMobile = window.innerWidth <= 700;
+        refC();
+    });
+
+    // ================================================================
+    // ===== ЗАПУСК ===================================================
+    // ================================================================
+
+    // ===== Liquid Glass ripple: волна перетекает в точку нажатия =====
+    document.addEventListener('pointerdown', function(e) {
+        const t = e.target.closest('.btn, .send, .nav-item, .msg-btn, .back-btn, .char-card');
+        if (!t) return;
+        const r = t.getBoundingClientRect();
+        const d = Math.max(r.width, r.height) * 2.4;
+        const s = document.createElement('span');
+        s.className = 'ripple';
+        s.style.width = d + 'px';
+        s.style.height = d + 'px';
+        s.style.left = (e.clientX - r.left - d / 2) + 'px';
+        s.style.top = (e.clientY - r.top - d / 2) + 'px';
+        t.appendChild(s);
+        setTimeout(function() { s.remove(); }, 700);
+    });
+
+    // ===== Стеклянная капля в нижнем баре =====
+    let lastNavItem = null;
+
+    function moveNavDrop(el) {
+        const drop = document.getElementById('navDrop');
+        const nav = document.querySelector('.bottom-nav');
+        if (!drop || !nav) return;
+        const item = el || lastNavItem || nav.querySelector('.nav-item.active') || nav.querySelector('.nav-item');
+        if (!item) return;
+        // бар скрыт (десктоп) — координаты нулевые, нечего двигать
+        if (nav.getBoundingClientRect().width === 0) return;
+        lastNavItem = item;
+        const r = item.getBoundingClientRect();
+        const nr = nav.getBoundingClientRect();
+        drop.style.left = (r.left - nr.left) + 'px';
+        drop.style.width = r.width + 'px';
+    }
+
+    document.querySelectorAll('.bottom-nav .nav-item').forEach(function(item) {
+        item.addEventListener('pointerdown', function() {
+            moveNavDrop(item);
+            const drop = document.getElementById('navDrop');
+            if (drop) drop.classList.add('press');
+        });
+        item.addEventListener('pointerup', function() {
+            const drop = document.getElementById('navDrop');
+            if (drop) drop.classList.remove('press');
+        });
+        item.addEventListener('pointerleave', function() {
+            const drop = document.getElementById('navDrop');
+            if (drop) drop.classList.remove('press');
+        });
+    });
+
+    window.addEventListener('resize', function() { moveNavDrop(); });
+
+    // стартовая позиция капли — после первого кадра, когда бар уже отрисован
+    requestAnimationFrame(function() { moveNavDrop(); });
+
+
+
+    // ===== QR-ПОДКЛЮЧЕНИЕ =====
+    async function showQr() {
+        document.getElementById('qrModal').classList.remove('hidden');
+        const box = document.getElementById('qrBox');
+        const link = document.getElementById('qrLink');
+        box.textContent = '…';
+        link.textContent = '';
+        try {
+            const d = await api('/qr');
+            box.innerHTML = d.svg;
+            link.textContent = d.url;
+        } catch (e) {
+            box.innerHTML = '<div class="sys-msg">❌ ' + e.message + '</div>';
+        }
+    }
+    function closeQr() {
+        document.getElementById('qrModal').classList.add('hidden');
+    }
+    document.getElementById('qrModal').addEventListener('click', function(e) {
+        if (e.target === this) closeQr();
+    });
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') { closeModal(); closeQr(); }
+    });
+
+    init();
+</script>
+</body>
+</html>
