@@ -31,6 +31,8 @@ jobs:
   # ======================== WINDOWS (exe) ========================
   windows:
     runs-on: windows-2022
+    env:
+      CXXFLAGS: /FIchrono
     steps:
       - uses: actions/checkout@v6
 
