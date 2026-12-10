@@ -8,9 +8,12 @@
 #        git tag v0.1.0 && git push origin v0.1.0
 #   5. Actions сам соберёт и создаст GitHub Release с файлами:
 #        Zertsalo-windows-x86_64.zip   (Zertsalo.exe + README.txt)
-#        Zertsalo-macos-x86_64.dmg     (Intel Mac, метка macos-15-intel живёт до ~авг 2027)
+#        Zertsalo-macos-x86_64.dmg     (Intel Mac)
 #        Zertsalo-macos-arm64.dmg      (Apple Silicon)
 #        Zertsalo-android.apk          (WebView-обёртка, debug-подпись)
+#
+#   ПРИМЕЧАНИЕ: macOS-сборка идёт на self-hosted runner (вашем Mac) —
+#   перед запуском он должен быть подключён (см. комментарий у джобы macos).
 #   Можно также запустить вручную: Actions → Release → Run workflow
 #   (тогда файлы появятся как artifacts, без создания Release).
 
@@ -101,35 +104,44 @@ jobs:
           path: ${{ env.APP_NAME }}-windows-x86_64.zip
 
   # ======================== macOS (dmg) ========================
+  # Собирается на ВАШЕМ Mac (self-hosted runner) — у GitHub с ноября 2026
+  # нехватка hosted macOS-раннеров. Intel-версия собирается на том же Mac
+  # кросс-компиляцией. Настройка раннера: Settings репозитория → Actions →
+  # Runners → New self-hosted runner → macOS, далее по инструкции на экране.
+  # Если GitHub починит пулы и захотите вернуться — замените runs-on
+  # на matrix с macos-15 / macos-15-intel и уберите --target у cargo build.
   macos:
-    runs-on: ${{ matrix.os }}
+    runs-on: [self-hosted, macOS]
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: macos-15-intel   # Intel x86_64 (GitHub поддерживает до ~авг 2027)
-            arch: x86_64
-          - os: macos-15         # Apple Silicon arm64
+          - target: aarch64-apple-darwin   # Apple Silicon
             arch: arm64
+          - target: x86_64-apple-darwin    # Intel (кросс-компиляция)
+            arch: x86_64
     steps:
       - uses: actions/checkout@v6
 
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
 
       - uses: swatinem/rust-cache@v2
 
       - name: Build
-        run: cargo build --release
+        run: cargo build --release --target ${{ matrix.target }}
 
       - name: Make .app bundle
         run: |
           set -euo pipefail
-          BIN=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].targets[] | select(.kind | index("bin")) | .name' | head -1)
+          # имя бинарника = имя пакета в Cargo.toml (если у [[bin]] другое — впишите его сюда)
+          BIN=$(sed -n 's/^name = "\(.*\)"/\1/p' Cargo.toml | head -1)
           VERSION="${GITHUB_REF_NAME#v}"; [ "$VERSION" = "$GITHUB_REF_NAME" ] && VERSION="1.0.0"
 
           APP="$APP_NAME.app"
           mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-          cp "target/release/$BIN" "$APP/Contents/MacOS/zertsalo-server"
+          cp "target/${{ matrix.target }}/release/$BIN" "$APP/Contents/MacOS/zertsalo-server"
 
           # Лаунчер: двойной клик открывает Terminal с сервером,
           # чтобы пользователь видел ссылку с токеном.
