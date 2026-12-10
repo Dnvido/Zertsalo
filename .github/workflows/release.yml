@@ -121,13 +121,18 @@ jobs:
           - target: x86_64-apple-darwin    # Intel (кросс-компиляция)
             arch: x86_64
     steps:
+      # clean: false — не стирать workspace между запусками: target/ остаётся
+      # на диске, и llama.cpp пересобирается инкрементально за минуты.
+      # rust-cache убран намеренно: на self-hosted он после каждого запуска
+      # гоняет гигабайты target/ на серверы GitHub (на домашнем интернете
+      # Post-шаг виснет десятками минут), а диск тут и так персистентный.
       - uses: actions/checkout@v6
+        with:
+          clean: false
 
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
-
-      - uses: swatinem/rust-cache@v2
 
       - name: Build
         run: cargo build --release --target ${{ matrix.target }}
@@ -140,6 +145,7 @@ jobs:
           VERSION="${GITHUB_REF_NAME#v}"; [ "$VERSION" = "$GITHUB_REF_NAME" ] && VERSION="1.0.0"
 
           APP="$APP_NAME.app"
+          rm -rf "$APP"
           mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
           cp "target/${{ matrix.target }}/release/$BIN" "$APP/Contents/MacOS/zertsalo-server"
 
@@ -198,6 +204,7 @@ jobs:
       - name: Make DMG
         run: |
           set -euo pipefail
+          rm -rf dmg
           mkdir -p dmg/models
           mv "$APP_NAME.app" dmg/
           cp -R frontend dmg/frontend
